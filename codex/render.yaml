@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: quant-minute-lab
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: 10000

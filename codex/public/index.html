@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quant Minute Lab</title>
+    <meta
+      name="description"
+      content="Upload minute-level CSV data for US equities, generate deterministic trading signals, and review backtest performance in the browser."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="background-grid" aria-hidden="true"></div>
+
+    <header class="hero shell">
+      <div class="hero-copy">
+        <p class="eyebrow">MINUTE DATA · SYSTEMATIC SIGNALS · WEB BACKTEST</p>
+        <h1>Upload minute CSV data and test a real intraday strategy.</h1>
+        <p class="hero-text">
+          This version no longer guesses from screenshots. It parses OHLCV data, computes
+          VWAP and EMA context, runs an opening-range breakout strategy, and returns a live
+          signal plus historical backtest metrics.
+        </p>
+        <div class="hero-points">
+          <span>CSV upload</span>
+          <span>Rule-based entries</span>
+          <span>Equity curve</span>
+          <span>Trade log</span>
+        </div>
+      </div>
+
+      <div class="hero-panel">
+        <div class="metric">
+          <span class="metric-label">Expected Columns</span>
+          <strong>`timestamp, open, high, low, close, volume`</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Accepted Variant</span>
+          <strong>`date, time, open, high, low, close, volume`</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Current Strategy</span>
+          <strong>Opening Range Breakout + VWAP + EMA + Volume</strong>
+        </div>
+      </div>
+    </header>
+
+    <main class="shell workspace">
+      <section class="card control-card">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Inputs</p>
+            <h2>Backtest Setup</h2>
+          </div>
+          <p class="section-note">
+            Need a template? <a href="/sample-format.csv">Download the sample CSV header</a>.
+          </p>
+        </div>
+
+        <form id="backtest-form" class="control-form">
+          <label class="file-drop" for="csv-file">
+            <input id="csv-file" name="csv-file" type="file" accept=".csv,text/csv" />
+            <span class="file-title">Upload minute-bar CSV</span>
+            <span class="file-subtitle">
+              Best results come from one-minute OHLCV data for a single symbol across multiple sessions.
+            </span>
+          </label>
+
+          <div class="preview-shell">
+            <div class="preview-copy">
+              <strong id="file-name">No file selected</strong>
+              <span id="file-meta">Choose a CSV to inspect its structure and run the strategy.</span>
+            </div>
+            <pre id="file-preview" class="file-preview">timestamp,open,high,low,close,volume
+2026-01-02 09:30:00,220.12,221.08,219.84,220.95,845120
+2026-01-02 09:31:00,220.95,221.42,220.51,221.31,512440</pre>
+          </div>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Symbol</span>
+              <input id="symbol" name="symbol" type="text" maxlength="12" placeholder="AAPL" />
+            </label>
+            <label class="field">
+              <span>Initial Capital</span>
+              <input id="initial-capital" name="initial-capital" type="number" min="1000" step="1000" value="100000" />
+            </label>
+          </div>
+
+          <div class="settings-grid">
+            <label class="field">
+              <span>Opening Range Bars</span>
+              <input id="opening-range-bars" type="number" min="3" max="30" value="5" />
+            </label>
+            <label class="field">
+              <span>Fast EMA</span>
+              <input id="ema-fast" type="number" min="3" max="50" value="9" />
+            </label>
+            <label class="field">
+              <span>Slow EMA</span>
+              <input id="ema-slow" type="number" min="5" max="100" value="20" />
+            </label>
+            <label class="field">
+              <span>ATR Period</span>
+              <input id="atr-period" type="number" min="5" max="50" value="14" />
+            </label>
+            <label class="field">
+              <span>Volume Lookback</span>
+              <input id="volume-lookback" type="number" min="5" max="60" value="20" />
+            </label>
+            <label class="field">
+              <span>Min Volume Ratio</span>
+              <input id="min-volume-ratio" type="number" min="0.5" max="5" step="0.1" value="1.5" />
+            </label>
+            <label class="field">
+              <span>Risk / Reward</span>
+              <input id="risk-reward" type="number" min="0.5" max="8" step="0.1" value="2" />
+            </label>
+            <label class="field">
+              <span>Risk Per Trade %</span>
+              <input id="risk-per-trade" type="number" min="0.1" max="5" step="0.1" value="1" />
+            </label>
+            <label class="field">
+              <span>ATR Stop Multiplier</span>
+              <input id="atr-stop-multiplier" type="number" min="0.2" max="5" step="0.1" value="1" />
+            </label>
+            <label class="field">
+              <span>Break-even After R</span>
+              <input id="break-even-after-r" type="number" min="0.2" max="5" step="0.1" value="1" />
+            </label>
+            <label class="field">
+              <span>Min Hold Bars</span>
+              <input id="min-hold-bars" type="number" min="1" max="30" value="3" />
+            </label>
+            <label class="field">
+              <span>Max Exposure %</span>
+              <input id="max-exposure" type="number" min="10" max="100" step="5" value="100" />
+            </label>
+          </div>
+
+          <label class="toggle">
+            <input id="allow-shorts" type="checkbox" checked />
+            <span>Enable short trades</span>
+          </label>
+
+          <div class="tips-box">
+            <strong>Data notes</strong>
+            <ul>
+              <li>Use one symbol per file.</li>
+              <li>Include multiple days so the backtest has enough trade opportunities.</li>
+              <li>The engine assumes entries happen at the close of the trigger bar.</li>
+              <li>If stop and target touch in the same bar, the backtest assumes the stop fills first.</li>
+            </ul>
+          </div>
+
+          <button id="submit-button" class="primary-button" type="submit">Run Backtest</button>
+        </form>
+      </section>
+
+      <section class="card results-card">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Outputs</p>
+            <h2>Strategy Dashboard</h2>
+          </div>
+          <p class="section-note" id="status-text">Waiting for CSV upload</p>
+        </div>
+
+        <div class="empty-state" id="empty-state">
+          <h3>Results will appear here</h3>
+          <p>The dashboard will show the latest signal, backtest performance, price context, and trade history.</p>
+        </div>
+
+        <div class="result-shell" id="result-shell" hidden>
+          <div class="result-topline">
+            <div class="signal-pill watch" id="signal-pill">WATCH</div>
+            <div class="confidence-box">
+              <span>Signal Confidence</span>
+              <strong id="confidence-text">0%</strong>
+            </div>
+            <div class="meta-box">
+              <span>Generated</span>
+              <strong id="generated-at">-</strong>
+            </div>
+          </div>
+
+          <article class="result-block hero-summary">
+            <h3>Strategy Narrative</h3>
+            <p id="narrative-text"></p>
+          </article>
+
+          <div class="metrics-grid" id="metrics-grid"></div>
+
+          <div class="grid-two">
+            <article class="result-block">
+              <h3>Latest Signal</h3>
+              <p id="signal-summary"></p>
+              <ul id="signal-reasons" class="result-list"></ul>
+              <ul id="signal-blockers" class="result-list subtle-list"></ul>
+            </article>
+            <article class="result-block">
+              <h3>Data Health</h3>
+              <ul id="data-health" class="result-list"></ul>
+              <div class="tag-list" id="column-tags"></div>
+            </article>
+          </div>
+
+          <div class="grid-two">
+            <article class="result-block chart-card">
+              <div class="chart-head">
+                <h3>Price Context</h3>
+                <p>Close, VWAP, EMA fast, EMA slow, and opening range on the last 240 bars.</p>
+              </div>
+              <div id="price-chart" class="chart-shell"></div>
+            </article>
+            <article class="result-block chart-card">
+              <div class="chart-head">
+                <h3>Equity Curve</h3>
+                <p>Equity after each completed trade.</p>
+              </div>
+              <div id="equity-chart" class="chart-shell"></div>
+            </article>
+          </div>
+
+          <div class="grid-two">
+            <article class="result-block">
+              <h3>Engine Notes</h3>
+              <ul id="engine-notes" class="result-list"></ul>
+            </article>
+            <article class="result-block">
+              <h3>Settings Used</h3>
+              <ul id="settings-used" class="result-list"></ul>
+            </article>
+          </div>
+
+          <article class="result-block trades-card">
+            <div class="chart-head">
+              <h3>Trade Log</h3>
+              <p>Most recent 100 trades, newest first.</p>
+            </div>
+            <div class="table-shell">
+              <table class="trades-table">
+                <thead>
+                  <tr>
+                    <th>Side</th>
+                    <th>Entry</th>
+                    <th>Exit</th>
+                    <th>Entry Px</th>
+                    <th>Exit Px</th>
+                    <th>Shares</th>
+                    <th>PnL</th>
+                    <th>R</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="trades-body"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <p class="disclaimer">
+          This is a deterministic backtest tool for research and education. It does not include slippage modeling, commissions, borrow constraints, market impact, or portfolio-level risk management.
+        </p>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
